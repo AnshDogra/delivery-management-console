@@ -3,7 +3,9 @@ from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
-
+import asyncio
+from contextlib import asynccontextmanager
+from worker import background_worker
 from database import get_db
 from models import User
 from auth import (
@@ -13,10 +15,26 @@ from auth import (
     require_admin,
     require_rider
 )
+@asynccontextmanager
+async def lifespan(app: FastAPI):
 
+    stop_event = asyncio.Event()
+
+    task = asyncio.create_task(
+        background_worker(stop_event)
+    )
+
+    try:
+        yield
+
+    finally:
+        stop_event.set()
+        await task
+        
 app = FastAPI(
     title="Delivery Management Console",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
