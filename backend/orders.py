@@ -203,3 +203,40 @@ def rider_orders(
     return db.query(Order).filter(
         Order.rider_id == rider.id
     ).order_by(Order.id.desc()).all()
+    
+# GET ALL RIDERS
+@router.get("/riders")
+def get_riders(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin)
+):
+
+    riders = db.query(Rider).order_by(Rider.id).all()
+
+    result = []
+
+    for rider in riders:
+
+        rider_user = db.get(User, rider.user_id)
+
+        active_orders = db.query(Order).filter(
+            Order.rider_id == rider.id,
+            Order.status.in_([
+                "rider_assigned",
+                "picked_up"
+            ])
+        ).all()
+
+        result.append({
+            "id": rider.id,
+            "name": rider_user.name,
+            "latitude": rider.latitude,
+            "longitude": rider.longitude,
+            "active_orders": len(active_orders),
+            "order_ids": [
+                order.id for order in active_orders
+            ],
+            "available": len(active_orders) < 2
+        })
+
+    return result

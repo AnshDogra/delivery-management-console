@@ -1,7 +1,7 @@
 
 import asyncio
 import logging
-
+from movement import move_riders
 from datetime import datetime, timezone, timedelta
 
 from database import SessionLocal
@@ -54,6 +54,7 @@ def assign_waiting_orders(db):
 
 
 # Execute background operations
+
 def run_background_jobs():
 
     db = SessionLocal()
@@ -63,6 +64,9 @@ def run_background_jobs():
         lock_assignment(db)
 
         cancel_expired_orders(db)
+
+        move_riders(db)
+
         assign_waiting_orders(db)
 
         db.commit()
@@ -75,7 +79,6 @@ def run_background_jobs():
     finally:
 
         db.close()
-
 
 # Run background jobs every second
 async def background_worker(stop_event):
