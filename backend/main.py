@@ -80,3 +80,8 @@ def rider_test(user: User = Depends(require_rider)):
     return {
         "message": "Rider access successful"
     }
+
+
+from orders import router as orders_router
+
+app.include_router(orders_router)
