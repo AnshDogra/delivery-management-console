@@ -8,7 +8,7 @@ from database import get_db
 from models import Order, Store, User, Rider
 from auth import require_admin, require_rider
 from schemas import OrderCreate, OrderResponse, StoreResponse
-
+from assignment import assign_rider, lock_assignment
 
 router = APIRouter(tags=["Order Management"])
 
@@ -90,6 +90,7 @@ def get_order(
     return order
 
 
+
 # ACCEPT ORDER
 @router.patch(
     "/orders/{order_id}/accept",
@@ -100,6 +101,8 @@ def accept_order(
     db: Session = Depends(get_db),
     user: User = Depends(require_admin)
 ):
+
+    lock_assignment(db)
 
     order = db.query(Order).filter(
         Order.id == order_id
@@ -120,6 +123,7 @@ def accept_order(
     now = datetime.now(timezone.utc)
 
     if now - order.created_at >= timedelta(minutes=2):
+
         order.status = "cancelled"
         order.cancelled_at = now
 
@@ -133,13 +137,14 @@ def accept_order(
     order.status = "accepted"
     order.accepted_at = now
 
+    # Automatically assign nearest rider
+    assign_rider(db, order)
+
     db.commit()
     db.refresh(order)
 
     return order
 
-
-# CANCEL ORDER
 @router.patch(
     "/orders/{order_id}/cancel",
     response_model=OrderResponse
